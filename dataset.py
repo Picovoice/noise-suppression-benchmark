@@ -49,7 +49,7 @@ class Interspeech2020Dataset(Dataset):
             raise FileNotFoundError(f'Subdirectory `{clean_dir}` does not exist')
 
         self._data: List[DataPair] = []
-        for noisy_filename in os.listdir(noisy_dir):
+        for noisy_filename in sorted(os.listdir(noisy_dir)):
             match = self.NOISY_FILENAME_PATTERN.fullmatch(noisy_filename)
             if not match:
                 continue
@@ -60,6 +60,9 @@ class Interspeech2020Dataset(Dataset):
             noisy_path = os.path.join(noisy_dir, noisy_filename)
             clean_path = os.path.join(clean_dir, self.CLEAN_FILENAME_FORMAT.format(fileid))
             self._data.append(DataPair(clean_path, noisy_path, name))
+
+        if len(self._data) == 0:
+            raise ValueError(f'No matching audio files found in `{noisy_dir}`')
 
     def size(self) -> int:
         return len(self._data)

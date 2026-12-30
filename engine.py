@@ -1,15 +1,14 @@
 import os
 import subprocess
 import tempfile
-import uuid
 from dataclasses import dataclass
 from enum import Enum
 from time import perf_counter
 from typing import Any
 
 import numpy as np
-import soundfile
 import pvkoala
+import soundfile
 
 
 @dataclass
@@ -47,8 +46,10 @@ class Engine(object):
 
 
 class KoalaEngine(Engine):
+    DEVICE = 'cpu:1'
+
     def __init__(self, access_key: str) -> None:
-        self._koala = pvkoala.create(access_key)
+        self._koala = pvkoala.create(access_key=access_key, device=self.DEVICE)
 
     def process(self, path: str) -> EngineResult:
         pcm, sample_rate = soundfile.read(path, dtype=np.int16)
@@ -88,8 +89,11 @@ class OriginalEngine(Engine):
 
 
 class RNNoiseEngine(Engine):
-    REQUIRED_SAMPLE_RATE = 48000
-    PADDING_LENGTH_SAMPLE = 2 * 480 - 1
+    SAMPLE_RATE = 48000
+    FRAME_LENGTH = 480
+    # The model delays the audio by two frames, but `rnnoise_demo` only skips the first one.
+    DELAY_SAMPLE = FRAME_LENGTH
+    PADDING_SAMPLE = 3 * FRAME_LENGTH - 1
     FFMPEG_BASE = ["ffmpeg", "-y", "-loglevel", "error", "-hide_banner", "-channel_layout", "mono"]
 
     def __init__(self, demo_path: str) -> None:
@@ -100,19 +104,18 @@ class RNNoiseEngine(Engine):
         length_sample = input_info.frames
         sample_rate = input_info.samplerate
 
-        tmpdir = tempfile.gettempdir()
-        resampled_input_path = os.path.join(tmpdir, f"{uuid.uuid4().hex}.pcm")
-        original_output_path = os.path.join(tmpdir, f"{uuid.uuid4().hex}.pcm")
-        resampled_output_path = os.path.join(tmpdir, f"{uuid.uuid4().hex}.wav")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            resampled_input_path = os.path.join(tmpdir, "input.pcm")
+            original_output_path = os.path.join(tmpdir, "output.pcm")
+            resampled_output_path = os.path.join(tmpdir, "output.wav")
 
-        try:
             subprocess.check_call([
                 *self.FFMPEG_BASE,
                 "-i", path,
                 "-f", "s16le",
-                "-ar", str(self.REQUIRED_SAMPLE_RATE),
+                "-ar", str(self.SAMPLE_RATE),
                 "-acodec", "pcm_s16le",
-                "-af", f"apad=pad_len={self.PADDING_LENGTH_SAMPLE}",
+                "-af", f"apad=pad_len={self.PADDING_SAMPLE}",
                 resampled_input_path])
 
             start_time = perf_counter()
@@ -122,22 +125,16 @@ class RNNoiseEngine(Engine):
             subprocess.check_call([
                 *self.FFMPEG_BASE,
                 "-f", "s16le",
-                "-ar", str(self.REQUIRED_SAMPLE_RATE),
+                "-ar", str(self.SAMPLE_RATE),
                 "-i", original_output_path,
                 "-ar", str(sample_rate),
                 resampled_output_path])
 
-            enhanced_pcm, _ = soundfile.read(resampled_output_path)
-            enhanced_pcm = enhanced_pcm[:length_sample]
-            return EngineResult(enhanced_pcm, runtime)
+            enhanced_pcm, _ = soundfile.read(resampled_output_path, dtype=np.int16)
 
-        finally:
-            if os.path.exists(resampled_input_path):
-                os.remove(resampled_input_path)
-            if os.path.exists(original_output_path):
-                os.remove(original_output_path)
-            if os.path.exists(resampled_output_path):
-                os.remove(resampled_output_path)
+        delay_sample = self.DELAY_SAMPLE * sample_rate // self.SAMPLE_RATE
+        enhanced_pcm = enhanced_pcm[delay_sample:delay_sample + length_sample]
+        return EngineResult(enhanced_pcm, runtime)
 
     def __str__(self) -> str:
         return Engines.MOZILLA_RNNOISE.value

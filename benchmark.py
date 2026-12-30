@@ -4,16 +4,27 @@ import os
 import shutil
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Any, Dict, Optional, Sequence
+from typing import (
+    Any,
+    Dict,
+    Optional,
+    Sequence
+)
 
 import numpy as np
 import soundfile
 
-from dataset import *
-from engine import *
-from metrics import *
-from remixer import *
-
+from dataset import (
+    DataPair,
+    Dataset,
+    Datasets
+)
+from engine import (
+    Engine,
+    Engines
+)
+from metrics import eval_stoi
+from remixer import RemixedDataset
 
 DEFAULT_CACHE_FOLDER = os.path.join(os.path.dirname(__file__), 'cache')
 RESULTS_FOLDER = os.path.join(os.path.dirname(__file__), 'results')
@@ -34,28 +45,31 @@ def process_data(
     engine = Engine.create(engine_type, **engine_params)
     results = []
 
-    for data_pair in data:
-        engine_result = engine.process(data_pair.noisy_path)
+    try:
+        for data_pair in data:
+            engine_result = engine.process(data_pair.noisy_path)
 
-        clean_pcm, sample_rate = soundfile.read(data_pair.clean_path)
-        length_sec = clean_pcm.size / sample_rate
+            clean_pcm, sample_rate = soundfile.read(data_pair.clean_path)
+            length_sec = clean_pcm.size / sample_rate
 
-        rtf = engine_result.runtime / length_sec
-        stoi = eval_stoi(clean_pcm, engine_result.denoised_pcm, sample_rate)
+            rtf = engine_result.runtime / length_sec
+            stoi = eval_stoi(clean_pcm, engine_result.denoised_pcm, sample_rate)
 
-        results.append(Result(data_name=data_pair.name, rtf=rtf, stoi=stoi))
+            results.append(Result(data_name=data_pair.name, rtf=rtf, stoi=stoi))
 
-        if output_folder is not None:
-            output_subfolder = os.path.join(output_folder, data_pair.name)
-            if not os.path.exists(output_subfolder):
-                os.makedirs(output_subfolder)
-                shutil.copy(data_pair.clean_path, os.path.join(output_subfolder, 'clean.wav'))
-                shutil.copy(data_pair.noisy_path, os.path.join(output_subfolder, 'noisy.wav'))
+            if output_folder is not None:
+                output_subfolder = os.path.join(output_folder, data_pair.name)
+                if not os.path.exists(output_subfolder):
+                    os.makedirs(output_subfolder)
+                    shutil.copy(data_pair.clean_path, os.path.join(output_subfolder, 'clean.wav'))
+                    shutil.copy(data_pair.noisy_path, os.path.join(output_subfolder, 'noisy.wav'))
 
-            soundfile.write(
-                os.path.join(output_subfolder, f'{engine_type.value}.wav'),
-                engine_result.denoised_pcm,
-                sample_rate)
+                soundfile.write(
+                    os.path.join(output_subfolder, f'{engine_type.value}.wav'),
+                    engine_result.denoised_pcm,
+                    sample_rate)
+    finally:
+        engine.cleanup()
 
     return results
 
@@ -63,24 +77,24 @@ def process_data(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset', choices=[ds.value for ds in Datasets], required=True)
-    parser.add_argument('--data-folder', required=True)
+    parser.add_argument('--data-folder', type=str, required=True)
     parser.add_argument('--remix-snr-db', type=float)
     parser.add_argument('--cache-folder', default=DEFAULT_CACHE_FOLDER)
-    parser.add_argument('--output-folder')
+    parser.add_argument('--output-folder', type=str)
     parser.add_argument('--engine', choices=[en.value for en in Engines], required=True)
-    parser.add_argument('--picovoice-access-key')
-    parser.add_argument('--rnnoise-demo-path')
+    parser.add_argument('--picovoice-access-key', type=str)
+    parser.add_argument('--rnnoise-demo-path', type=str)
     args = parser.parse_args()
 
     engine_type = Engines(args.engine)
     engine_params = dict()
     if engine_type is Engines.MOZILLA_RNNOISE:
         if args.rnnoise_demo_path is None:
-            raise ValueError(f"Engine {engine_type.value} requires --rnnoise-demo-path")
+            parser.error(f"Engine `{engine_type.value}` requires --rnnoise-demo-path")
         engine_params.update(demo_path=args.rnnoise_demo_path)
     elif engine_type is Engines.PICOVOICE_KOALA:
         if args.picovoice_access_key is None:
-            raise ValueError(f"Engine {engine_type.value} requires --picovoice-access-key")
+            parser.error(f"Engine `{engine_type.value}` requires --picovoice-access-key")
         engine_params.update(access_key=args.picovoice_access_key)
 
     print("Loading data...")
@@ -104,8 +118,7 @@ def main() -> None:
     print(f"Processed {len(data_pairs)} files in {perf_counter() - start_time:.2f} seconds")
 
     if output_folder is not None:
-        results_dict = [vars(res) for res in results]
-        results_dict = {res.pop('data_name'): res for res in results_dict}
+        results_dict = {res.data_name: dict(rtf=res.rtf, stoi=res.stoi) for res in results}
         with open(os.path.join(output_folder, f'{engine_type.value}.json'), 'w') as f:
             json.dump(results_dict, f, indent=4)
         print(f"Individual results stored in {output_folder}")

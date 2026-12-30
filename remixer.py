@@ -3,7 +3,10 @@ import os
 import numpy as np
 import soundfile
 
-from dataset import DataPair, Dataset
+from dataset import (
+    DataPair,
+    Dataset
+)
 
 
 class RemixedDataset(Dataset):

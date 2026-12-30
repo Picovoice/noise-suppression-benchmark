@@ -1,9 +1,8 @@
-
 import numpy as np
 import pystoi
 
 
-def eval_stoi(clean_pcm: np.ndarray, denoised_pcm: np.ndarray, sample_rate: float) -> float:
+def eval_stoi(clean_pcm: np.ndarray, denoised_pcm: np.ndarray, sample_rate: int) -> float:
     return pystoi.stoi(
         x=clean_pcm,
         y=denoised_pcm,

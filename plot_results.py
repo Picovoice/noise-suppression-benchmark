@@ -1,17 +1,23 @@
 import argparse
 import json
 import os
-from typing import Optional, Sequence, Tuple
+from typing import (
+    Optional,
+    Sequence,
+    Tuple
+)
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib import font_manager, rcParams
+from matplotlib import (
+    font_manager,
+    rcParams
+)
 
 from benchmark import RESULTS_FOLDER
 from dataset import Datasets
 from engine import Engines
 from remixer import RemixedDataset
-
 
 Color = Tuple[float, float, float]
 
@@ -24,13 +30,8 @@ def rgb_from_hex(x: str) -> Color:
 
 BLACK = rgb_from_hex('#000000')
 GREY1 = rgb_from_hex('#3F3F3F')
-GREY2 = rgb_from_hex('#5F5F5F')
-GREY3 = rgb_from_hex('#7F7F7F')
-GREY4 = rgb_from_hex('#9F9F9F')
-GREY5 = rgb_from_hex('#BFBFBF')
 WHITE = rgb_from_hex('#FFFFFF')
 BLUE = rgb_from_hex('#377DFF')
-ORANGE = rgb_from_hex('#FFA500')
 
 ENGINE_COLORS = {
     Engines.MOZILLA_RNNOISE: GREY1,
@@ -145,6 +146,7 @@ def plot_results(
     fig.tight_layout()
 
     if save_path is not None:
+        os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
         plt.savefig(save_path, facecolor=WHITE, transparent=True)
 
     if show:
@@ -154,7 +156,7 @@ def plot_results(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--dataset', choices=[ds.value for ds in Datasets], required=True)
-    parser.add_argument('--metric', choices=METRIC_LABELS.keys(), default='stoi', required=True)
+    parser.add_argument('--metric', choices=METRIC_LABELS.keys(), required=True)
     parser.add_argument('--snrs-db', nargs='+', default=[0, 10, 20, 30], metavar='SNR', type=float)
     parser.add_argument('--limits', nargs=2, metavar=('LOWER', 'UPPER'), type=float)
     parser.add_argument('--line-plot', action='store_true')

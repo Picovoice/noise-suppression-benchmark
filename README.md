@@ -15,25 +15,25 @@ monaural speech data across varying signal-to-noise ratios.
 
 ## Data
 
-The only currently implemented data set is the `synthetic, no reverb` part of the test set of the first installment of
+The only currently implemented dataset is the `synthetic, no reverb` part of the test set of the first installment of
 the Microsoft deep noise suppression challenge at Interspeech 2020. It consists of 150 noisy files across various SNR
 levels as well as their clean reference files. The data is available
 [here](https://github.com/microsoft/DNS-Challenge/tree/interspeech2020/master/datasets/test_set/synthetic/no_reverb)
 within Microsoft's [DNS-Challenge repository](https://github.com/microsoft/DNS-Challenge).
 
 Either clone the whole repo and switch to the `interspeech2020/master` branch, or run the following commands in a new
-directory to sparsely checkout the required files:
+directory to sparsely check out the required files:
+
 ```console
 git init
 git remote add -f origin git@github.com:microsoft/DNS-Challenge.git
 git sparse-checkout init
 git switch interspeech2020/master
-git sparse-checkout set datasets/test_set/synthetic/no_reverb LICENSE README.md
+git sparse-checkout set datasets/test_set/synthetic/no_reverb
 ```
 
 The `--data-folder` argument required for this benchmark needs to be set to
-`/PATH/TO/DNS-Challenge/datasets/test_set/synthetic/no_reverb`
-
+`/PATH/TO/DNS-Challenge/datasets/test_set/synthetic/no_reverb`.
 
 ## Metrics
 
@@ -43,19 +43,19 @@ The STOI metric is a simple intrusive metric that quantifies the similarity betw
 reference. The metric is a value between 0 and 1, where 1 means that the denoising result is exactly equal to the
 reference.
 
-### Real Time Factor
+### Real-Time Factor
 
 Real-time factor (RTF) is the ratio of CPU (processing) time to the length of the input speech file. A noise suppression
 engine with lower RTF is more computationally efficient.
 
 ## Engines
 
-- [Mozilla RNNoise](https://gitlab.xiph.org/xiph/rnnoise/)
-- [Picovoice Koala](https://picovoice.ai/)
+- [Mozilla RNNoise](https://github.com/xiph/rnnoise)
+- [Picovoice Koala](https://github.com/Picovoice/koala)
 
 ## Usage
 
-This benchmark has been developed and tested on `Ubuntu 20.04` using `Python 3.8`.
+This benchmark has been developed and tested on `Ubuntu 22.04` using `Python 3.12`.
 
 - Install [FFmpeg](https://www.ffmpeg.org/)
 - Download the data
@@ -83,8 +83,20 @@ in each frame. The $\mathrm{power}$ is then defined as the maximum frame-wise su
 
 ### Mozilla RNNoise Instructions
 
-Clone the RNNoise repository from [https://gitlab.xiph.org/xiph/rnnoise](https://gitlab.xiph.org/xiph/rnnoise/-/tree/v0.1?ref_type=tags)
-and follow the build instructions. Then run the following command, replacing `${RNNOISE_FOLDER}` with the path to the root folder of the RNNoise repository.
+Clone and build [RNNoise](https://github.com/xiph/rnnoise). The model is downloaded as part of the build:
+
+```console
+sudo apt install build-essential autoconf automake libtool wget
+git clone https://github.com/xiph/rnnoise.git
+cd rnnoise
+git checkout 70f1d256acd4b34a572f999a05c87bf00b67730d
+./autogen.sh
+./configure --enable-x86-rtcd --disable-shared
+make
+```
+
+Then run the following command from the root of this repository, replacing `${RNNOISE_FOLDER}` with the path to the root
+folder of the RNNoise repository.
 
 ```console
 python3 benchmark.py \
@@ -94,12 +106,12 @@ python3 benchmark.py \
 --rnnoise-demo-path ${RNNOISE_FOLDER}/examples/rnnoise_demo
 ```
 
-Note that since RNNoise operates at 48kHz, this benchmark internally resamples the audio.
+Note that since RNNoise operates at 48kHz, this benchmark internally resamples the audio. It also compensates for the
+delay of RNNoise, so that the output is aligned with the clean reference.
 
 ### Picovoice Koala Instructions
 
-Replace `${DATASET}` with one of the supported datasets, `${DATASET_FOLDER}` with path to dataset, and
-`${PICOVOICE_ACCESS_KEY}` with AccessKey obtained from [Picovoice Console](https://console.picovoice.ai/).
+Replace `${PICOVOICE_ACCESS_KEY}` with your AccessKey obtained from [Picovoice Console](https://console.picovoice.ai/).
 
 ```console
 python3 benchmark.py \
@@ -116,8 +128,8 @@ python3 benchmark.py \
 |          Engine           | Interspeech2020 |
 |:-------------------------:|:---------------:|
 | Original (no enhancement) |      0.915      |
-|      Mozilla RNNoise      |      0.925      |
-|      Picovoice Koala      |      0.959      |
+|      Mozilla RNNoise      |      0.946      |
+|      Picovoice Koala      |      0.960      |
 
 ### STOI on the remixed dataset at varying SNRs
 
@@ -125,8 +137,8 @@ python3 benchmark.py \
 
 ### RTF
 
-Measurement is carried on an `Ubuntu 22.04.3 LTS` machine with AMD CPU (`AMD Ryzen 7 5900X (24) @ 3.700GHz`), 64 GB of
-RAM, and NVMe storage.
+Measurement is carried out on an `Ubuntu 22.04.3 LTS` machine with AMD CPU (`AMD Ryzen 9 5900X (12) @ 3.70GHz`), 64 GB
+of RAM, and NVMe storage. Both engines run on a single CPU thread.
 
 |     Engine      | RTF  |
 |:---------------:|:----:|
