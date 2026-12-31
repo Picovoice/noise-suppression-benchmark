@@ -55,7 +55,7 @@ engine with lower RTF is more computationally efficient.
 
 ## Usage
 
-This benchmark has been developed and tested on `Ubuntu 20.04` using `Python 3.8`.
+This benchmark has been developed and tested on `Ubuntu 22.04` using `Python 3.12`.
 
 - Install [FFmpeg](https://www.ffmpeg.org/)
 - Download the data
@@ -117,7 +117,7 @@ python3 benchmark.py \
 |:-------------------------:|:---------------:|
 | Original (no enhancement) |      0.915      |
 |      Mozilla RNNoise      |      0.925      |
-|      Picovoice Koala      |      0.959      |
+|      Picovoice Koala      |      0.960      |
 
 ### STOI on the remixed dataset at varying SNRs
 
@@ -125,8 +125,8 @@ python3 benchmark.py \
 
 ### RTF
 
-Measurement is carried on an `Ubuntu 22.04.3 LTS` machine with AMD CPU (`AMD Ryzen 7 5900X (24) @ 3.700GHz`), 64 GB of
-RAM, and NVMe storage.
+Measurement is carried out on an `Ubuntu 22.04.3 LTS` machine with AMD CPU (`AMD Ryzen 9 5900X (12) @ 3.70GHz`), 64 GB
+of RAM, and NVMe storage. Both engines run on a single CPU thread.
 
 |     Engine      | RTF  |
 |:---------------:|:----:|
