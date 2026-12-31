@@ -1,5 +1,5 @@
 matplotlib
 numpy
-pvkoala==3.0.0
+pvkoala==4.0.0
 pystoi
 soundfile
